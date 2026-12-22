@@ -4,7 +4,7 @@ Two small status line mods for [Claude Code](https://claude.com/claude-code). In
 
 ```
 ram ▰▰▰▰▱▱▱▱ 55%  8.5/15.5G · session 0.2G
-▰▱▱▱▱▱▱▱ 15%  ↻3h48m · ▰▰▰▰▰▰▰▱ 87% ⚠  ↻3d4h
+▰▱▱▱▱▱▱▱ 15%  ↻3h48m · ▰▰▰▰▰▰▰▱ 87% ⚠  ↻3d4h · ctx ▰▰▱▱▱▱▱▱ 25%  92k/367k
 ```
 
 Each mod adds its own row and keeps whatever your status line already shows. Colors follow your Claude Code
@@ -30,11 +30,14 @@ claude plugin install ram-line@claude-status-line
 ## usage
 
 Your plan's 5-hour limit, then the weekly one: how much is used, and the time until it resets (`↻`).
+Then `ctx`: how many tokens the session's context holds, and at how many auto-compact runs.
 
-- The bar is green, yellow from 60% and red with a `⚠` from 80%.
+- Each bar is green, yellow from 60% and red with a `⚠` from 80%.
 - The countdown turns blue, then green, as the reset gets closer.
+- The `ctx` limit is read from the session. It is lower than the window `/context` shows, because Claude Code
+  keeps some of that free: a 400k window compacts at 367k. With auto-compact off, it is the whole window.
 - `/usage-line` hides or shows the row, and remembers your choice.
-- The numbers appear after the first reply. Without plan limits, such as with an API key, it says so.
+- The numbers appear after the first reply; until then `ctx` shows only its tokens. Without plan limits, such as with an API key, it says so.
 
 ## ram-line
 

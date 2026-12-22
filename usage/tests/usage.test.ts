@@ -1,7 +1,7 @@
-import type { SessionUsage } from 'claude-code'
+import type { SessionContextBreakdown, SessionPromptCache, SessionUsage } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
-import { formatTimeUntilReset, formatUsageLine } from '../hooks/format'
+import { formatContext, formatTimeUntilReset, formatUsageLine } from '../hooks/format'
 
 const HOUR = 60 * 60 * 1000
 const now = Date.parse('2026-10-23T12:00:00Z')
@@ -57,6 +57,55 @@ test('resets are counted down in minutes, hours and days', async () => {
   expect(formatTimeUntilReset(timeFromNow(5 * 60000), now)).toBe('5m')
   expect(formatTimeUntilReset(timeFromNow(-HOUR), now)).toBe('0m')
   expect(formatTimeUntilReset(undefined, now)).toBe('')
+})
+
+test('the context counts up to its limit, and past it the bar stays full', async () => {
+  expect(flatten(formatContext(92_000, 367_000))).toBe(' · ctx <success:▰▰▱▱▱▱▱▱ 25%>  92k/367k')
+  expect(flatten(formatContext(380_000, 367_000))).toBe(' · ctx <error:▰▰▰▰▰▰▰▰ 104%> ⚠  380k/367k')
+  expect(flatten(formatContext(42_000))).toBe(' · ctx 42k')
+})
+
+test('the context sits after the plan limits, gets its limit with the first reply, and starts over after a compaction', async ($, on) => {
+  mock.store(on)
+  const clock = mock.clock(on)
+  let tokens: number | undefined = 42_000
+  let estimate = 42_000
+  let promptCache: SessionPromptCache | undefined
+  let autoCompactThreshold: number | undefined = 967_000
+  let breakdowns = 0
+  on('session.usage', async (_, e) => {
+    if (e.breakdown) breakdowns++
+    const breakdown = { totalTokens: estimate, rawMaxTokens: 400_000, autoCompactThreshold } as SessionContextBreakdown
+    const context = { tokens, window: 1_000_000, ...(e.breakdown && { breakdown }) }
+    return { value: { startedAt: now, context, rateLimits: [{ kind: 'five_hour', percentUsed: 10 }], promptCache } }
+  })
+  on('session.start', async (_, e) => ({ cwd: e.cwd }))
+  on('command.register', async (_, e) => ({ value: { command: e.name } }))
+
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clock.advance(1)
+  const props = { text: null, isManaged: false, isWorking: false, maxRows: 5, columns: 160 }
+  const ui = await $.ui.mount({ plugin: 'usage', surface: 'terminal', component: 'StatusLine', props })
+  const findLine = (text: string) => ui.find({ type: 'Text', text })
+  expect(await findLine('▰▱▱▱▱▱▱▱ 10% · ctx 42k')).toBeDefined()
+
+  // The count is the same, as in a resumed session, but now the limit is settled.
+  promptCache = { isWarm: true } as SessionPromptCache
+  autoCompactThreshold = 367_000
+  await clock.advance(5_000)
+  expect(await findLine('▰▱▱▱▱▱▱▱ 10% · ctx ▰▱▱▱▱▱▱▱ 11%  42k/367k')).toBeDefined()
+
+  // Nothing moved, so the breakdown isn't computed again.
+  await clock.advance(5_000)
+  expect(breakdowns).toBe(2)
+
+  // Right after a compaction there is an estimate, but no count yet. Without auto-compact, the whole window counts.
+  tokens = undefined
+  estimate = 30_000
+  autoCompactThreshold = undefined
+  await clock.advance(5_000)
+  expect(await findLine('▰▱▱▱▱▱▱▱ 10% · ctx ▰▱▱▱▱▱▱▱ 8%  30k/400k')).toBeDefined()
+  await ui.unmount()
 })
 
 test('/usage-line hides the line and shows it again', async ($, on) => {

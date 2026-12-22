@@ -67,6 +67,21 @@ export const formatUsageLine = (limits: readonly SessionRateLimit[], now: number
   })
 }
 
+// Builds the segments that follow the limits, e.g. " · ctx ▰▰▱▱▱▱▱▱ 25%  92k/367k". Both counts are in tokens.
+// Without a limit there is nothing to fill the bar against, so only the count shows.
+export const formatContext = (used: number, limit?: number): Segment[] => {
+  if (!limit) return [{ text: ` · ctx ${formatTokens(used)}` }]
+  const percent = (used / limit) * 100
+
+  return [
+    { text: ' · ctx ' },
+    { text: `${renderUsageBar(percent)} ${Math.round(percent)}%`, color: colorByLevel(percent) },
+    { text: `${percent >= WARN_PERCENT ? ' ⚠' : ''}  ${formatTokens(used)}/${formatTokens(limit)}` },
+  ]
+}
+
+const formatTokens = (tokens: number) => `${Math.round(tokens / 1000)}k`
+
 const sortPositionOfLimit = (kind: string) => {
   const at = ORDER.indexOf(kind)
   return at < 0 ? ORDER.length : at
