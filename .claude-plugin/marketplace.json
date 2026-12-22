@@ -1,0 +1,21 @@
+{
+  "name": "claude-status-line",
+  "owner": {
+    "name": "Jesper Christensen"
+  },
+  "metadata": {
+    "description": "Status line mods for Claude Code: plan usage and RAM."
+  },
+  "plugins": [
+    {
+      "name": "usage",
+      "source": "./usage",
+      "description": "Shows plan usage (5-hour and weekly limits) in the status line."
+    },
+    {
+      "name": "ram-line",
+      "source": "./ram-line",
+      "description": "Shows RAM usage as a bar, and what this session uses, in the status line. Linux and WSL only."
+    }
+  ]
+}

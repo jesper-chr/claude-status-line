@@ -1,0 +1,5 @@
+{
+  "name": "ram-line",
+  "version": "0.1.6",
+  "description": "Shows RAM usage as a bar, and what this session uses, in the status line"
+}

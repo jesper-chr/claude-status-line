@@ -1,0 +1,5 @@
+{
+  "name": "usage",
+  "version": "0.1.8",
+  "description": "Shows plan usage (5-hour and weekly limits) in the status line"
+}
